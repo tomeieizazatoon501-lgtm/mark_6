@@ -1,7 +1,33 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fire_escape_demo.dart';
+import 'flood_escape_stage.dart';
+import 'game_menu.dart';
+import 'news_intro.dart';
 import 'runner_demo.dart';
+import 'ui_sounds.dart';
+
+const _floodUnlockKey = 'flood_level_unlocked';
+
+void _unlockFloodLevel() {
+  unawaited(_persistFloodUnlock());
+}
+
+Future<void> _persistFloodUnlock() async {
+  final preferences = await SharedPreferences.getInstance();
+  final saved = await preferences.setBool(_floodUnlockKey, true);
+  if (!saved) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: StateError('Could not save the flood level unlock.'),
+        context: ErrorDescription('while saving level progress'),
+      ),
+    );
+  }
+}
 
 void main() {
   runApp(const EscapeApp());
@@ -13,8 +39,9 @@ class EscapeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '7 Day Escape',
+      title: '7 Days Survival',
       debugShowCheckedModeBanner: false,
+      navigatorObservers: [UiSoundObserver()],
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -24,23 +51,82 @@ class EscapeApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF4F6F1),
         fontFamily: 'Roboto',
       ),
-      home: const EscapeHomePage(),
+      home: Builder(
+        builder: (context) => GameMenuPage(
+          onPlay: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) =>
+                  NewsIntroPage(onDayCompleted: _unlockFloodLevel),
+            ),
+          ),
+          onOpenLegacyMenu: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => const EscapeHomePage(),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
-class EscapeHomePage extends StatelessWidget {
+class EscapeHomePage extends StatefulWidget {
   const EscapeHomePage({super.key});
 
+  @override
+  State<EscapeHomePage> createState() => _EscapeHomePageState();
+}
+
+class _EscapeHomePageState extends State<EscapeHomePage> {
+  bool _floodUnlocked = false;
+  bool _progressLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProgress();
+  }
+
+  Future<void> _loadProgress() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _floodUnlocked = preferences.getBool(_floodUnlockKey) ?? false;
+      _progressLoaded = true;
+    });
+  }
+
+  void _unlockFlood() {
+    if (_floodUnlocked) return;
+    setState(() => _floodUnlocked = true);
+    unawaited(_persistFloodUnlock());
+  }
+
   void _openDemo(BuildContext context, Widget page) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (context) => page),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (context) => page));
+  }
+
+  void _openFireLevel(BuildContext context) {
+    _openDemo(context, RunnerDemoPage(onCompleted: _unlockFlood));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF4F6F1),
+        titleSpacing: 0,
+        leading: const BackButton(key: Key('legacy-menu-back-button')),
+        title: const Text(
+          'เมนูเดิม · 7 Day Escape',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF20352A),
+          ),
+        ),
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -74,6 +160,8 @@ class EscapeHomePage extends StatelessWidget {
                       _buildDemoCards(
                         context,
                         pageWidth - horizontalPadding * 2,
+                        floodUnlocked: _floodUnlocked,
+                        progressLoaded: _progressLoaded,
                       ),
                       const SizedBox(height: 24),
                       _buildSafetyNote(context),
@@ -115,18 +203,18 @@ class EscapeHomePage extends StatelessWidget {
             Text(
               'DAY ESCAPE',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.1,
-                    color: const Color(0xFF20352A),
-                  ),
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.1,
+                color: const Color(0xFF20352A),
+              ),
             ),
             Text(
               'DISASTER TRAINING',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    letterSpacing: 1.25,
-                    color: const Color(0xFF718078),
-                    fontWeight: FontWeight.w700,
-                  ),
+                letterSpacing: 1.25,
+                color: const Color(0xFF718078),
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
@@ -254,10 +342,7 @@ class EscapeHomePage extends StatelessWidget {
                       const SizedBox(height: 22),
                       FilledButton.icon(
                         key: const Key('start-runner-button'),
-                        onPressed: () => _openDemo(
-                          context,
-                          const RunnerDemoPage(),
-                        ),
+                        onPressed: () => _openFireLevel(context),
                         icon: const Icon(Icons.play_arrow_rounded, size: 21),
                         label: const Text('เริ่มภารกิจแรก'),
                         style: FilledButton.styleFrom(
@@ -301,11 +386,7 @@ class EscapeHomePage extends StatelessWidget {
         children: [
           const Row(
             children: [
-              Icon(
-                Icons.radar_rounded,
-                color: Color(0xFFDDEB8B),
-                size: 20,
-              ),
+              Icon(Icons.radar_rounded, color: Color(0xFFDDEB8B), size: 20),
               SizedBox(width: 8),
               Text(
                 'TRAINING STATUS',
@@ -422,17 +503,14 @@ class EscapeHomePage extends StatelessWidget {
               Text(
                 'เลือกช่องฝึก',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: const Color(0xFF20352A),
-                      fontWeight: FontWeight.w900,
-                    ),
+                  color: const Color(0xFF20352A),
+                  fontWeight: FontWeight.w900,
+                ),
               ),
               const SizedBox(height: 5),
               const Text(
                 'ช่องแรกเล่นมินิเกม ช่องถัดไปตอบพัซเซิล',
-                style: TextStyle(
-                  color: Color(0xFF748078),
-                  fontSize: 14,
-                ),
+                style: TextStyle(color: Color(0xFF748078), fontSize: 14),
               ),
             ],
           ),
@@ -457,35 +535,64 @@ class EscapeHomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildDemoCards(BuildContext context, double availableWidth) {
+  Widget _buildDemoCards(
+    BuildContext context,
+    double availableWidth, {
+    required bool floodUnlocked,
+    required bool progressLoaded,
+  }) {
     final cards = [
       _DemoCardData(
         key: const Key('runner-demo-card'),
         number: '01',
-        label: 'CHANNEL 01 · MINI GAME',
-        title: 'มินิเกมหนีออกจากอาคาร',
-        description:
-            'เดินตามลูกศรไปยังประตู แล้วเข้าสู่ช่วงวิ่งกระโดดหลบซากให้ครบ 6 ชิ้น',
+        label: 'LEVEL 01 · FIRE ESCAPE',
+        title: 'ด่านหนีไฟ',
+        description: 'หาทางออกจากอาคาร ตรวจประตูก่อนเปิด และวิ่งกระโดดหลบซากให้ครบ 6 ชิ้น',
         icon: Icons.directions_run_rounded,
         accent: const Color(0xFFD57D46),
         surface: const Color(0xFFFFF1E7),
         tags: const ['มุมมองด้านบน', 'กระโดดหลบ 6 อุปสรรค'],
         buttonKey: const Key('runner-card-button'),
-        onPressed: () => _openDemo(context, const RunnerDemoPage()),
+        buttonLabel: 'เริ่มด่าน 1',
+        onPressed: () => _openFireLevel(context),
+      ),
+      _DemoCardData(
+        key: const Key('flood-demo-card'),
+        number: '02',
+        label: 'LEVEL 02 · FLOOD ESCAPE',
+        title: 'ด่านน้ำท่วม',
+        description: floodUnlocked
+            ? 'เกาะกำแพง ปีนขึ้นที่สูง และข้ามสะพานไปยังจุดอพยพ'
+            : 'ผ่านด่านหนีไฟก่อน เพื่อปลดล็อกภารกิจเอาตัวรอดจากน้ำท่วม',
+        icon: Icons.water_drop_rounded,
+        accent: const Color(0xFF3689A0),
+        surface: const Color(0xFFE6F5F7),
+        tags: floodUnlocked
+            ? const ['หลบจุดไฟดูด', 'ปีนหนีน้ำ']
+            : const ['ล็อกอยู่', 'ต้องผ่านด่าน 1'],
+        buttonKey: const Key('flood-level-button'),
+        buttonLabel: !progressLoaded
+            ? 'กำลังโหลดความคืบหน้า'
+            : floodUnlocked
+            ? 'เริ่มด่าน 2'
+            : 'ล็อก · ผ่านด่าน 1 ก่อน',
+        onPressed: progressLoaded && floodUnlocked
+            ? () => _openDemo(context, const FloodEscapeScreen())
+            : null,
       ),
       _DemoCardData(
         key: const Key('fire-demo-card'),
-        number: '02',
+        number: '03',
         label: 'CHANNEL 02 · PUZZLE',
         title: 'พัซเซิลตอบคำถาม',
-        description:
-            'ตอบคำถามจากสถานการณ์ไฟไหม้ น้ำท่วม และแผ่นดินไหว พร้อมดูคะแนนและคำอธิบาย',
+        description: 'ตอบคำถามจากสถานการณ์ไฟไหม้ น้ำท่วม และแผ่นดินไหว พร้อมดูคะแนนและคำอธิบาย',
         icon: Icons.local_fire_department_rounded,
         accent: const Color(0xFFB9503A),
         surface: const Color(0xFFFFE9E4),
         tags: const ['3 คำถาม', 'คะแนนและเฉลย'],
         buttonKey: const Key('fire-demo-button'),
         onPressed: () => _openDemo(context, const FireEscapeDemoPage()),
+        buttonLabel: 'เปิดเดโม',
       ),
     ];
 
@@ -524,10 +631,8 @@ class EscapeHomePage extends StatelessWidget {
             child: Text(
               'เดโมนี้เป็นเกมจำลองเพื่อการเรียนรู้ ไม่แทนคำแนะนำจากหน่วยงานฉุกเฉิน '
               'เมื่อเกิดเหตุจริงให้ทำตามคำแนะนำของเจ้าหน้าที่',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    height: 1.55,
-                    color: const Color(0xFF5E6B62),
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(height: 1.55, color: const Color(0xFF5E6B62)),
             ),
           ),
         ],
@@ -589,10 +694,7 @@ class _QuickFactCard extends StatelessWidget {
               ),
               Text(
                 fact.label,
-                style: const TextStyle(
-                  color: Color(0xFF7A857D),
-                  fontSize: 11,
-                ),
+                style: const TextStyle(color: Color(0xFF7A857D), fontSize: 11),
               ),
             ],
           ),
@@ -615,6 +717,7 @@ class _DemoCardData {
     required this.tags,
     required this.buttonKey,
     required this.onPressed,
+    this.buttonLabel = 'เปิดเดโม',
   });
 
   final Key key;
@@ -627,7 +730,8 @@ class _DemoCardData {
   final Color surface;
   final List<String> tags;
   final Key buttonKey;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final String buttonLabel;
 }
 
 class _MissionCard extends StatelessWidget {
@@ -691,17 +795,15 @@ class _MissionCard extends StatelessWidget {
           Text(
             data.title,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: const Color(0xFF26392E),
-                  fontWeight: FontWeight.w900,
-                ),
+              color: const Color(0xFF26392E),
+              fontWeight: FontWeight.w900,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             data.description,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF718078),
-                  height: 1.5,
-                ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: const Color(0xFF718078), height: 1.5),
           ),
           const SizedBox(height: 15),
           Wrap(
@@ -735,8 +837,13 @@ class _MissionCard extends StatelessWidget {
             child: OutlinedButton.icon(
               key: data.buttonKey,
               onPressed: data.onPressed,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-              label: const Text('เปิดเดโม'),
+              icon: Icon(
+                data.onPressed == null
+                    ? Icons.lock_outline_rounded
+                    : Icons.arrow_forward_rounded,
+                size: 17,
+              ),
+              label: Text(data.buttonLabel),
               style: OutlinedButton.styleFrom(
                 foregroundColor: data.accent,
                 side: BorderSide(color: data.accent.withValues(alpha: 0.3)),

@@ -8,12 +8,15 @@ import 'package:flutter/services.dart' show KeyDownEvent;
 import 'package:material_ui/material_ui.dart';
 
 import 'fire_room_game.dart';
+import 'fire_escape_stage.dart';
 import 'virtual_joystick.dart';
 
-enum _MissionStage { room, runner, complete }
+enum _MissionStage { room, fire, runner, complete }
 
 class RunnerDemoPage extends StatefulWidget {
-  const RunnerDemoPage({super.key});
+  const RunnerDemoPage({super.key, this.onCompleted});
+
+  final VoidCallback? onCompleted;
 
   @override
   State<RunnerDemoPage> createState() => _RunnerDemoPageState();
@@ -50,12 +53,20 @@ class _RunnerDemoPageState extends State<RunnerDemoPage> {
           _won = won;
           if (won) _stage = _MissionStage.complete;
         });
+        if (won) widget.onCompleted?.call();
       },
     );
   }
 
   void _startRunner() {
     if (!mounted || _stage != _MissionStage.room) return;
+    setState(() {
+      _stage = _MissionStage.fire;
+    });
+  }
+
+  void _startFireRunner() {
+    if (!mounted || _stage != _MissionStage.fire) return;
     setState(() {
       _stage = _MissionStage.runner;
       _createRunnerGame();
@@ -103,6 +114,7 @@ class _RunnerDemoPageState extends State<RunnerDemoPage> {
   Widget build(BuildContext context) {
     final title = switch (_stage) {
       _MissionStage.room => 'ด่าน 1 · หาทางออก',
+      _MissionStage.fire => 'ด่านไฟ · หนีออกจากอาคาร',
       _MissionStage.runner => 'ด่าน 1 · วิ่งฝ่าซาก',
       _MissionStage.complete => 'ด่าน 1 · สำเร็จ',
     };
@@ -128,6 +140,9 @@ class _RunnerDemoPageState extends State<RunnerDemoPage> {
             constraints: const BoxConstraints(maxWidth: 960),
             child: switch (_stage) {
               _MissionStage.room => _buildRoomMission(context),
+              _MissionStage.fire => FireEscapeScreen(
+                onExitReached: _startFireRunner,
+              ),
               _MissionStage.runner => _buildRunnerMission(context),
               _MissionStage.complete => _buildCompletion(context),
             },
@@ -554,7 +569,7 @@ class _RunnerDemoPageState extends State<RunnerDemoPage> {
           TextButton(
             key: const Key('level-complete-home-button'),
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('กลับหน้าหลัก'),
+            child: const Text('กลับหน้าเลือกด่าน'),
           ),
         ],
       ),

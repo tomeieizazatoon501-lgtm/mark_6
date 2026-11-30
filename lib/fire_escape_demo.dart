@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+
+import 'ui_sounds.dart';
 
 class FireEscapeDemoPage extends StatefulWidget {
   const FireEscapeDemoPage({super.key});
@@ -16,6 +20,7 @@ class _FireEscapeDemoPageState extends State<FireEscapeDemoPage> {
 
   void _selectAnswer(int index) {
     if (_selectedAnswer != null) return;
+    unawaited(UiSounds.tap());
     setState(() {
       _selectedAnswer = index;
       if (index == _scenarios[_scenarioIndex].correctAnswer) {
@@ -25,6 +30,7 @@ class _FireEscapeDemoPageState extends State<FireEscapeDemoPage> {
   }
 
   void _nextScenario() {
+    unawaited(UiSounds.tap());
     setState(() {
       _scenarioIndex++;
       _selectedAnswer = null;
@@ -32,6 +38,7 @@ class _FireEscapeDemoPageState extends State<FireEscapeDemoPage> {
   }
 
   void _restart() {
+    unawaited(UiSounds.tap());
     setState(() {
       _scenarioIndex = 0;
       _correctAnswers = 0;
@@ -62,7 +69,9 @@ class _FireEscapeDemoPageState extends State<FireEscapeDemoPage> {
             constraints: const BoxConstraints(maxWidth: 720),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-              child: _isComplete ? _buildResults(context) : _buildQuestion(context),
+              child: _isComplete
+                  ? _buildResults(context)
+                  : _buildQuestion(context),
             ),
           ),
         ),
@@ -96,9 +105,9 @@ class _FireEscapeDemoPageState extends State<FireEscapeDemoPage> {
                   Text(
                     'สถานการณ์ ${_scenarioIndex + 1} / ${_scenarios.length}',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: const Color(0xFF26392E),
-                          fontWeight: FontWeight.w800,
-                        ),
+                      color: const Color(0xFF26392E),
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ],
               ),
@@ -265,11 +274,7 @@ class _FireEscapeDemoPageState extends State<FireEscapeDemoPage> {
         const SizedBox(height: 16),
         const Text(
           'สถานการณ์นี้เป็นแบบจำลอง ให้ยึดคำแนะนำจากหน่วยงานฉุกเฉินเมื่อเกิดเหตุจริง',
-          style: TextStyle(
-            color: Color(0xFF7A857D),
-            fontSize: 11,
-            height: 1.5,
-          ),
+          style: TextStyle(color: Color(0xFF7A857D), fontSize: 11, height: 1.5),
         ),
       ],
     );
@@ -301,9 +306,7 @@ class _FireEscapeDemoPageState extends State<FireEscapeDemoPage> {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  perfectScore
-                      ? Icons.verified_rounded
-                      : Icons.shield_outlined,
+                  perfectScore ? Icons.verified_rounded : Icons.shield_outlined,
                   color: perfectScore
                       ? const Color(0xFF315B43)
                       : const Color(0xFFBE6A37),
@@ -315,17 +318,14 @@ class _FireEscapeDemoPageState extends State<FireEscapeDemoPage> {
                 perfectScore ? 'พร้อมเข้าสู่ Safe Zone' : 'จบการฝึกแล้ว',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: const Color(0xFF26392E),
-                      fontWeight: FontWeight.w900,
-                    ),
+                  color: const Color(0xFF26392E),
+                  fontWeight: FontWeight.w900,
+                ),
               ),
               const SizedBox(height: 7),
               Text(
                 'คุณตอบถูก $_correctAnswers จาก ${_scenarios.length} สถานการณ์',
-                style: const TextStyle(
-                  color: Color(0xFF718078),
-                  fontSize: 14,
-                ),
+                style: const TextStyle(color: Color(0xFF718078), fontSize: 14),
               ),
               const SizedBox(height: 21),
               const Text(
@@ -384,13 +384,13 @@ class _AnswerOption extends StatelessWidget {
     final borderColor = isCorrectChoice
         ? const Color(0xFF6D9A72)
         : isWrongSelection
-            ? const Color(0xFFD98B72)
-            : const Color(0xFFE1E7E0);
+        ? const Color(0xFFD98B72)
+        : const Color(0xFFE1E7E0);
     final backgroundColor = isCorrectChoice
         ? const Color(0xFFEAF3EA)
         : isWrongSelection
-            ? const Color(0xFFFFF0EA)
-            : Colors.white;
+        ? const Color(0xFFFFF0EA)
+        : Colors.white;
 
     return Material(
       color: backgroundColor,
@@ -424,19 +424,19 @@ class _AnswerOption extends StatelessWidget {
                         color: Color(0xFF315B43),
                       )
                     : showResult && isWrongSelection
-                        ? const Icon(
-                            Icons.close_rounded,
-                            size: 17,
-                            color: Color(0xFF9A4936),
-                          )
-                        : Text(
-                            String.fromCharCode(65 + index),
-                            style: const TextStyle(
-                              color: Color(0xFF68766D),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
+                    ? const Icon(
+                        Icons.close_rounded,
+                        size: 17,
+                        color: Color(0xFF9A4936),
+                      )
+                    : Text(
+                        String.fromCharCode(65 + index),
+                        style: const TextStyle(
+                          color: Color(0xFF68766D),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
               ),
               const SizedBox(width: 12),
               Expanded(

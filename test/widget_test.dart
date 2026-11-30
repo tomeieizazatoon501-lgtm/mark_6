@@ -1,27 +1,173 @@
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_application_1/main.dart';
+import 'package:flutter_application_1/flood_escape_stage.dart';
+import 'package:flutter_application_1/news_intro.dart';
 import 'package:flutter_application_1/runner_demo.dart';
+import 'package:flutter_application_1/day1_screen.dart';
 
 void main() {
-  testWidgets('home presents the minigame and puzzle in separate channels', (
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('new menu keeps the old minigame menu available', (tester) async {
+    await tester.pumpWidget(const EscapeApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('7 Days\nSurvival'), findsOneWidget);
+    expect(find.byKey(const Key('play-button')), findsOneWidget);
+    expect(
+      tester
+          .widget<ExpansionTile>(find.byKey(const Key('legacy-menu-expansion')))
+          .initiallyExpanded,
+      isFalse,
+    );
+    await tester.tap(find.byKey(const Key('legacy-menu-expansion')));
+    await tester.pumpAndSettle();
+    final oldMenuButton = find.byKey(const Key('open-legacy-menu-button'));
+    await tester.ensureVisible(oldMenuButton);
+    await tester.tap(oldMenuButton);
+    await tester.pumpAndSettle();
+
+    _expectLegacyMenu(tester);
+    await tester.tap(find.byKey(const Key('legacy-menu-back-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('play-button')), findsOneWidget);
+  });
+
+  testWidgets('news intro advances through all lines before day one', (
     tester,
   ) async {
     await tester.pumpWidget(const EscapeApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('play-button')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
 
-    expect(find.text('CHANNEL 01 · MINI GAME'), findsOneWidget);
-    expect(find.text('CHANNEL 02 · PUZZLE'), findsOneWidget);
-    expect(find.text('มินิเกมหนีออกจากอาคาร'), findsOneWidget);
-    expect(find.text('พัซเซิลตอบคำถาม'), findsOneWidget);
-    expect(find.byKey(const Key('runner-card-button')), findsOneWidget);
-    expect(find.byKey(const Key('fire-demo-button')), findsOneWidget);
+    const dialogue = [
+      'ด่วนครับ! ศูนย์เตือนภัยตรวจพบความผิดปกติของชั้นบรรยากาศขั้นรุนแรงทั่วทั้งเมือง',
+      'เราจะต้องเผชิญกับภัยพิบัติวิปริตต่อเนื่องถึง 7 วันเต็ม ทั้งแผ่นดินไหว พายุ น้ำท่วม และไฟไหม้',
+      'ใช้เวลาช่วงกลางวันซ่อมแซมบ้านและเตรียมอุปกรณ์ให้พร้อม ก่อนที่ภัยจะถล่มในทุกๆ คืน!',
+      'เดี๋ยวก่อน... สัญญาณพลังงานประหลาดนี้ถูกส่งมาจากศูนย์วิจัยทางทิศเหนือ พวกเขากำลังทำอะไร—',
+    ];
+    expect(find.text(dialogue.first), findsOneWidget);
+    expect(find.byKey(const Key('start-day-one-button')), findsNothing);
+
+    for (var index = 1; index < dialogue.length; index++) {
+      await tester.tap(find.byKey(const Key('news-dialogue-tap-area')));
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text(dialogue[index]), findsOneWidget);
+    }
+
+    expect(find.byKey(const Key('start-day-one-button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('start-day-one-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(Day1Screen), findsOneWidget);
+    expect(find.text('ประกาศเตือนภัยวันที่ 1'), findsOneWidget);
   });
 
+  testWidgets('day one top-down map supports portrait and landscape', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final size in [const Size(390, 844), const Size(844, 390)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(
+        MaterialApp(home: Day1Screen(key: ValueKey(size))),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const Key('day1-acknowledge-button')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(const Key('day1-acknowledge-button')));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const Key('day1-virtual-joystick')), findsOneWidget);
+      final scene = tester.getRect(find.byKey(const Key('day1-topdown-scene')));
+      final player = tester.getRect(find.byKey(const Key('day1-player')));
+      expect(player.center.dx, closeTo(scene.center.dx, 1));
+      expect(player.center.dy, closeTo(scene.center.dy, 1));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('day one table interaction requires a two-second hold', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: Day1Screen()));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('day1-acknowledge-button')));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final table = find.byKey(const Key('day1-object-table'));
+    final hold = await tester.startGesture(tester.getCenter(table));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('day1-interaction-progress')), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(
+      find.text('ต้องใช้ไม้ 2 ชิ้นและหิน 1 ก้อนเพื่อเสริมโต๊ะ'),
+      findsOneWidget,
+    );
+    await hold.up();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('news anchor is centered and clear of the bottom strip', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: NewsIntroPage()));
+    await tester.pump();
+
+    final sceneRect = tester.getRect(find.byKey(const Key('newsroom-scene')));
+    final anchorRect = tester.getRect(
+      find.byKey(const Key('news-anchor-group')),
+    );
+    final emergencyRect = tester.getRect(
+      find.byKey(const Key('news-emergency-card')),
+    );
+    final anchorImage = tester.widget<Image>(
+      find.byKey(const Key('news-anchor-image')),
+    );
+    final eventImage = tester.widget<Image>(
+      find.byKey(const Key('news-event-image')),
+    );
+
+    expect(anchorRect.center.dy, closeTo(emergencyRect.center.dy, 1));
+    expect(anchorRect.bottom, lessThanOrEqualTo(sceneRect.bottom - 9));
+    expect(anchorImage.image, isA<AssetImage>());
+    expect(
+      (anchorImage.image as AssetImage).assetName,
+      'assets/images/news_anchor.webp',
+    );
+    expect(eventImage.image, isA<AssetImage>());
+    expect(
+      (eventImage.image as AssetImage).assetName,
+      'assets/images/news_anchor.gif',
+    );
+  });
+
+  testWidgets(
+    'legacy menu presents the minigame and puzzle in separate channels',
+    (tester) async {
+      await _openLegacyMenu(tester);
+
+      _expectLegacyMenu(tester);
+    },
+  );
+
   testWidgets('fire decision demo scores correct choices', (tester) async {
-    await tester.pumpWidget(const EscapeApp());
-    await tester.pumpAndSettle();
+    await _openLegacyMenu(tester);
+
     final fireDemoButton = find.byKey(const Key('fire-demo-button'));
     await tester.ensureVisible(fireDemoButton);
     await tester.pumpAndSettle();
@@ -43,8 +189,7 @@ void main() {
   testWidgets('fire level reaches the debris runner through the exit', (
     tester,
   ) async {
-    await tester.pumpWidget(const EscapeApp());
-    await tester.pumpAndSettle();
+    await _openLegacyMenu(tester);
 
     final runnerButton = find.byKey(const Key('runner-card-button'));
     await tester.ensureVisible(runnerButton);
@@ -66,12 +211,28 @@ void main() {
     await tester.pump();
 
     for (var frame = 0; frame < 180; frame++) {
-      if (find.text('วิ่งฝ่าซากไปจุดปลอดภัย').evaluate().isNotEmpty) break;
+      if (find.text('ด่านไฟ · หนีออกจากอาคาร').evaluate().isNotEmpty) break;
       await tester.pump(const Duration(milliseconds: 16));
     }
 
     await gesture.up();
     await tester.pump();
+
+    expect(find.text('ด่านไฟ · หนีออกจากอาคาร'), findsOneWidget);
+
+    for (var step = 0; step < 11; step++) {
+      await tester.tap(find.byIcon(Icons.arrow_forward));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.tap(find.text('ตรวจประตู'));
+    await tester.pump();
+    await tester.tap(find.text('ช่วย / เก็บ / เปิด'));
+    await tester.pump(const Duration(seconds: 1));
+
+    for (var frame = 0; frame < 180; frame++) {
+      if (find.text('วิ่งฝ่าซากไปจุดปลอดภัย').evaluate().isNotEmpty) break;
+      await tester.pump(const Duration(milliseconds: 16));
+    }
 
     expect(find.text('วิ่งฝ่าซากไปจุดปลอดภัย'), findsOneWidget);
     expect(find.byKey(const Key('runner-jump-button')), findsOneWidget);
@@ -115,7 +276,98 @@ void main() {
       reason: 'score=${game.score}, jumped=${jumpedObstacles.length}',
     );
     expect(find.text('YOU ESCAPED DAY 1'), findsOneWidget);
+    expect(find.byKey(const Key('level-2-start-button')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('level-complete-home-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('เริ่มด่าน 2'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('flood-level-button')))
+          .onPressed,
+      isNotNull,
+    );
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool('flood_level_unlocked'), isTrue);
+
+    await tester.pumpWidget(const EscapeApp(key: ValueKey('restarted-app')));
+    await tester.pumpAndSettle();
+    await _openLegacyMenu(tester);
+    expect(find.text('เริ่มด่าน 2'), findsOneWidget);
+
+    final floodButton = find.byKey(const Key('flood-level-button'));
+    await tester.ensureVisible(floodButton);
+    await tester.pumpAndSettle();
+    expect(floodButton.hitTestable(), findsOneWidget);
+    await tester.tap(floodButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(FloodEscapeScreen), findsOneWidget);
+    expect(find.text('ด่าน 2: น้ำท่วม'), findsOneWidget);
+    expect(find.text('ระดับน้ำ'), findsOneWidget);
+    expect(find.text('เกาะกำแพง'), findsOneWidget);
+
+    for (var step = 0; step < 5; step++) {
+      await tester.tap(find.byTooltip('เดินขวา'));
+      await tester.pump();
+    }
+    await tester.tap(find.text('ปีนขึ้น'));
+    await tester.pump();
+    await tester.tap(find.text('ปีนลง'));
+    await tester.pump();
+    expect(find.text('ลงถึงพื้นแล้ว ระวังระดับน้ำ'), findsOneWidget);
+
+    for (var step = 0; step < 3; step++) {
+      await tester.tap(find.text('ปีนขึ้น'));
+      await tester.pump();
+    }
+    expect(find.text('ฉากสะพานสูง'), findsOneWidget);
+    expect(find.text('กระโดด'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('bridge-left')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.byKey(const ValueKey('bridge-right')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.byKey(const ValueKey('bridge-left')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 4));
+
+    expect(
+      find.text('ปีนถึงยอดตึกใน 10 วินาที รับรางวัล 500 ฿'),
+      findsOneWidget,
+    );
   });
+}
+
+Future<void> _openLegacyMenu(WidgetTester tester) async {
+  await tester.pumpWidget(const EscapeApp());
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('legacy-menu-expansion')));
+  await tester.pumpAndSettle();
+  final oldMenuButton = find.byKey(const Key('open-legacy-menu-button'));
+  await tester.ensureVisible(oldMenuButton);
+  await tester.tap(oldMenuButton);
+  await tester.pumpAndSettle();
+}
+
+void _expectLegacyMenu(WidgetTester tester) {
+  expect(find.text('LEVEL 01 · FIRE ESCAPE'), findsOneWidget);
+  expect(find.text('LEVEL 02 · FLOOD ESCAPE'), findsOneWidget);
+  expect(find.text('CHANNEL 02 · PUZZLE'), findsOneWidget);
+  expect(find.text('ด่านหนีไฟ'), findsOneWidget);
+  expect(find.text('ด่านน้ำท่วม'), findsOneWidget);
+  expect(find.text('พัซเซิลตอบคำถาม'), findsOneWidget);
+  expect(find.byKey(const Key('runner-card-button')), findsOneWidget);
+  expect(find.text('ล็อก · ผ่านด่าน 1 ก่อน'), findsOneWidget);
+  expect(
+    tester
+        .widget<OutlinedButton>(find.byKey(const Key('flood-level-button')))
+        .onPressed,
+    isNull,
+  );
+  expect(find.byKey(const Key('fire-demo-button')), findsOneWidget);
 }
 
 Future<void> _answerAndContinue(
