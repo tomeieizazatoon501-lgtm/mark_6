@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'virtual_joystick.dart';
+
 /// เกมเอาชีวิตรอด Day 1 มุมมอง Top-Down ใช้เฉพาะวิดเจ็ตมาตรฐานของ Flutter
 class Day1Screen extends StatefulWidget {
   const Day1Screen({super.key, this.onEnterDayTwo});
@@ -16,6 +18,8 @@ class Day1Screen extends StatefulWidget {
 enum _Phase { briefing, day, night, summary, gameOver }
 
 enum _ObjectKind { tree, rock, table, radio }
+
+enum _MovementMode { sceneDrag, circularJoystick }
 
 class _WorldObject {
   const _WorldObject({
@@ -103,6 +107,8 @@ class _Day1ScreenState extends State<Day1Screen> {
   _Phase _phase = _Phase.briefing;
   Offset _playerPosition = const Offset(800, 750);
   Offset _joystick = Offset.zero;
+  _MovementMode _movementMode = _MovementMode.circularJoystick;
+  Offset? _sceneDragStart;
   Offset _facing = const Offset(0, -1);
   double _secondsLeft = _dayDuration;
   double _interactionProgress = 0;
@@ -170,19 +176,17 @@ class _Day1ScreenState extends State<Day1Screen> {
     final delta = _joystick * speed;
     if (delta.distanceSquared > 0) _facing = delta / delta.distance;
 
-    final nextX = Offset(_playerPosition.dx + delta.dx, _playerPosition.dy);
-    final nextY = Offset(_playerPosition.dx, _playerPosition.dy + delta.dy);
-    _tryMoveTo(nextX);
-    _tryMoveTo(nextY);
+    _tryMoveTo(Offset(_playerPosition.dx + delta.dx, _playerPosition.dy));
+    _tryMoveTo(Offset(_playerPosition.dx, _playerPosition.dy + delta.dy));
 
     if ((_playerPosition - _tablePosition).distance > _interactionRadius) {
       _isSheltering = false;
     }
 
-    if (_playerPosition.dx > 90 &&
-        _playerPosition.dx < _mapWidth - 90 &&
-        _playerPosition.dy > 90 &&
-        _playerPosition.dy < _mapHeight - 90) {
+    if (_playerPosition.dx > _playerRadius + 10 &&
+        _playerPosition.dx < _mapWidth - _playerRadius - 10 &&
+        _playerPosition.dy > _playerRadius + 10 &&
+        _playerPosition.dy < _mapHeight - _playerRadius - 10) {
       _boundaryWarningShown = false;
     }
   }
@@ -196,22 +200,7 @@ class _Day1ScreenState extends State<Day1Screen> {
       _showBoundaryWarning();
       return;
     }
-    if (_collidesWithHouse(_playerPosition, bounded)) return;
     _playerPosition = bounded;
-  }
-
-  bool _collidesWithHouse(Offset current, Offset next) {
-    final wasInside = _house.contains(current);
-    final willBeInside = _house.contains(next);
-    if (wasInside == willBeInside) return false;
-
-    // ประตูอยู่กึ่งกลางผนังด้านล่าง ส่วนผนังอีกสามด้านทึบ
-    final goingThroughDoor =
-        next.dy >= _doorway.top &&
-        next.dy <= _doorway.bottom + 12 &&
-        next.dx >= _doorway.left &&
-        next.dx <= _doorway.right;
-    return !goingThroughDoor;
   }
 
   void _showBoundaryWarning() {
@@ -427,7 +416,40 @@ class _Day1ScreenState extends State<Day1Screen> {
                     clipBehavior: Clip.hardEdge,
                     children: [
                       Positioned.fill(
-                        child: _buildCameraMap(constraints.biggest),
+                        child: _movementMode == _MovementMode.sceneDrag
+                            ? Listener(
+                                key: const Key('day1-virtual-joystick'),
+                                onPointerDown: (event) {
+                                  if (_phase != _Phase.day &&
+                                      _phase != _Phase.night) {
+                                    return;
+                                  }
+                                  setState(() {
+                                    _sceneDragStart = event.localPosition;
+                                    _updateSceneDrag(event.localPosition);
+                                  });
+                                },
+                                onPointerMove: (event) {
+                                  if (_sceneDragStart != null &&
+                                      (_phase == _Phase.day ||
+                                          _phase == _Phase.night)) {
+                                    setState(
+                                      () =>
+                                          _updateSceneDrag(event.localPosition),
+                                    );
+                                  }
+                                },
+                                onPointerUp: (_) => setState(() {
+                                  _sceneDragStart = null;
+                                  _joystick = Offset.zero;
+                                }),
+                                onPointerCancel: (_) => setState(() {
+                                  _sceneDragStart = null;
+                                  _joystick = Offset.zero;
+                                }),
+                                child: _buildCameraMap(constraints.biggest),
+                              )
+                            : _buildCameraMap(constraints.biggest),
                       ),
                       if (_phase == _Phase.night)
                         Positioned.fill(
@@ -436,7 +458,36 @@ class _Day1ScreenState extends State<Day1Screen> {
                           ),
                         ),
                       if (_phase == _Phase.day || _phase == _Phase.night)
-                        _buildJoystick(constraints.biggest),
+                        _movementMode == _MovementMode.circularJoystick
+                            ? _buildCircularJoystick()
+                            : Positioned(
+                                left: 14,
+                                right: 14,
+                                bottom: 14,
+                                child: IgnorePointer(
+                                  child: Align(
+                                    alignment: Alignment.bottomLeft,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xCC142326),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Text(
+                                        'กดและลากเมาส์ในฉากเพื่อเดิน',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                       if (_phase == _Phase.night)
                         Positioned(top: 12, left: 12, child: _nightStatus()),
                       if (_phase == _Phase.briefing) _buildBriefing(),
@@ -727,35 +778,39 @@ class _Day1ScreenState extends State<Day1Screen> {
     };
   }
 
-  Widget _buildJoystick(Size viewport) {
-    const radius = 62.0;
-    return Positioned(
-      left: 14,
-      bottom: 14,
-      child: GestureDetector(
-        key: const Key('day1-virtual-joystick'),
-        onPanStart: (details) => _updateJoystick(details.localPosition, radius),
-        onPanUpdate: (details) =>
-            _updateJoystick(details.localPosition, radius),
-        onPanEnd: (_) => setState(() => _joystick = Offset.zero),
-        onPanCancel: () => setState(() => _joystick = Offset.zero),
-        child: SizedBox(
-          width: radius * 2,
-          height: radius * 2,
-          child: CustomPaint(painter: _JoystickPainter(value: _joystick)),
-        ),
-      ),
-    );
-  }
-
-  void _updateJoystick(Offset localPosition, double radius) {
-    final center = Offset(radius, radius);
-    final delta = localPosition - center;
-    final maxDistance = radius * 0.68;
+  void _updateSceneDrag(Offset currentPosition) {
+    if (_sceneDragStart == null) return;
+    final delta = currentPosition - _sceneDragStart!;
+    if (delta.distance < 8) {
+      _joystick = Offset.zero;
+      return;
+    }
+    const maxDistance = 90.0;
     final limited = delta.distance > maxDistance
         ? delta / delta.distance * maxDistance
         : delta;
-    setState(() => _joystick = limited / maxDistance);
+    _joystick = limited / maxDistance;
+  }
+
+  Widget _buildCircularJoystick() {
+    return Positioned(
+      left: 14,
+      bottom: 14,
+      child: Container(
+        key: const Key('day1-virtual-joystick'),
+        width: 152,
+        height: 152,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: Color(0xE018252A),
+        ),
+        child: VirtualJoystick(
+          onDirectionChanged: (direction) {
+            setState(() => _joystick = direction);
+          },
+        ),
+      ),
+    );
   }
 
   Widget _nightStatus() {
@@ -774,6 +829,65 @@ class _Day1ScreenState extends State<Day1Screen> {
           color: Colors.white,
           fontSize: 12,
           fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+
+  Widget _movementOption({
+    required Key key,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Ink(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF315D4A) : const Color(0xFFE1E4DA),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? const Color(0xFFB9CB8A) : const Color(0xFFCDD3C5),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 22,
+              color: selected ? Colors.white : const Color(0xFF4D5F53),
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: selected ? Colors.white : const Color(0xFF26392E),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: selected
+                          ? const Color(0xFFE8EDDE)
+                          : const Color(0xFF718078),
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -818,6 +932,48 @@ class _Day1ScreenState extends State<Day1Screen> {
                         'ให้รีบเก็บไม้และหินรอบบ้านเพื่อนำมาเสริมความแข็งแรง '
                         'ให้โต๊ะอาหารก่อนมืด',
                         style: TextStyle(height: 1.55),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'เลือกวิธีควบคุมการเดิน',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _movementOption(
+                              key: const Key('day1-mode-click-drag'),
+                              title: 'ลากในฉาก',
+                              subtitle: 'กดและลากเมาส์',
+                              icon: Icons.mouse_rounded,
+                              selected:
+                                  _movementMode == _MovementMode.sceneDrag,
+                              onTap: () => setState(
+                                () => _movementMode = _MovementMode.sceneDrag,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _movementOption(
+                              key: const Key('day1-mode-circular-joystick'),
+                              title: 'จอยสติ๊กกลม',
+                              subtitle: 'ลาก 360°',
+                              icon: Icons.control_camera_rounded,
+                              selected:
+                                  _movementMode ==
+                                  _MovementMode.circularJoystick,
+                              onTap: () => setState(
+                                () => _movementMode =
+                                    _MovementMode.circularJoystick,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       SizedBox(
@@ -1113,47 +1269,4 @@ class _DebrisToken extends StatelessWidget {
       child: const Icon(Icons.broken_image, size: 18, color: Color(0xFF5F5B55)),
     );
   }
-}
-
-/// ก้านจอยสติ๊กเคลื่อนที่ตามนิ้วภายในวงกลม
-class _JoystickPainter extends CustomPainter {
-  const _JoystickPainter({required this.value});
-
-  final Offset value;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    canvas.drawCircle(
-      center,
-      size.width * 0.48,
-      Paint()..color = const Color(0x99323B3B),
-    );
-    canvas.drawCircle(
-      center,
-      size.width * 0.48,
-      Paint()
-        ..color = Colors.white54
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-    final knob = center + value * size.width * 0.31;
-    canvas.drawCircle(
-      knob,
-      size.width * 0.19,
-      Paint()..color = const Color(0xFFEAF2E9),
-    );
-    canvas.drawCircle(
-      knob,
-      size.width * 0.19,
-      Paint()
-        ..color = const Color(0xFF365D52)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _JoystickPainter oldDelegate) =>
-      oldDelegate.value != value;
 }

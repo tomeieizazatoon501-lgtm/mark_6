@@ -13,6 +13,8 @@ import 'virtual_joystick.dart';
 
 enum _MissionStage { room, fire, runner, complete }
 
+enum _RoomControlMode { sceneDrag, circularJoystick }
+
 class RunnerDemoPage extends StatefulWidget {
   const RunnerDemoPage({super.key, this.onCompleted});
 
@@ -29,6 +31,8 @@ class _RunnerDemoPageState extends State<RunnerDemoPage> {
   int _score = 0;
   bool? _won;
   int _runnerAttempt = 0;
+  _RoomControlMode _roomControlMode = _RoomControlMode.circularJoystick;
+  Offset? _roomDragStart;
 
   @override
   void initState() {
@@ -185,6 +189,44 @@ class _RunnerDemoPageState extends State<RunnerDemoPage> {
             ),
           ),
           const SizedBox(height: 17),
+          const Text(
+            'เลือกวิธีควบคุมการเดิน',
+            style: TextStyle(
+              color: Color(0xFF26392E),
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _roomControlOption(
+                  key: const Key('room-mode-click-drag'),
+                  label: 'ลากในฉาก',
+                  icon: Icons.mouse_rounded,
+                  selected: _roomControlMode == _RoomControlMode.sceneDrag,
+                  onTap: () => setState(
+                    () => _roomControlMode = _RoomControlMode.sceneDrag,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _roomControlOption(
+                  key: const Key('room-mode-circular-joystick'),
+                  label: 'จอยสติ๊กกลม',
+                  icon: Icons.control_camera_rounded,
+                  selected:
+                      _roomControlMode == _RoomControlMode.circularJoystick,
+                  onTap: () => setState(
+                    () => _roomControlMode = _RoomControlMode.circularJoystick,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           _buildRoomBoard(),
           const SizedBox(height: 14),
           Row(
@@ -239,11 +281,38 @@ class _RunnerDemoPageState extends State<RunnerDemoPage> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Focus(
-              autofocus: true,
-              onKeyEvent: (node, event) => _handleRoomKey(event),
-              child: GameWidget<FireRoomEscapeGame>(game: _roomGame),
-            ),
+            if (_roomControlMode == _RoomControlMode.sceneDrag)
+              Listener(
+                key: const Key('room-click-drag-control'),
+                onPointerDown: (event) {
+                  _roomDragStart = event.localPosition;
+                  _updateRoomDrag(event.localPosition);
+                },
+                onPointerMove: (event) {
+                  if (_roomDragStart != null) {
+                    _updateRoomDrag(event.localPosition);
+                  }
+                },
+                onPointerUp: (_) {
+                  _roomDragStart = null;
+                  _roomGame.setMoveDirection(0, 0);
+                },
+                onPointerCancel: (_) {
+                  _roomDragStart = null;
+                  _roomGame.setMoveDirection(0, 0);
+                },
+                child: Focus(
+                  autofocus: true,
+                  onKeyEvent: (node, event) => _handleRoomKey(event),
+                  child: GameWidget<FireRoomEscapeGame>(game: _roomGame),
+                ),
+              )
+            else
+              Focus(
+                autofocus: true,
+                onKeyEvent: (node, event) => _handleRoomKey(event),
+                child: GameWidget<FireRoomEscapeGame>(game: _roomGame),
+              ),
             Positioned(
               left: 13,
               top: 13,
@@ -305,7 +374,100 @@ class _RunnerDemoPageState extends State<RunnerDemoPage> {
     );
   }
 
+  void _updateRoomDrag(Offset currentPosition) {
+    if (_roomDragStart == null) return;
+    final delta = currentPosition - _roomDragStart!;
+    if (delta.distance < 8) {
+      _roomGame.setMoveDirection(0, 0);
+      return;
+    }
+    const maxDistance = 90.0;
+    final limited = delta.distance > maxDistance
+        ? delta / delta.distance * maxDistance
+        : delta;
+    _roomGame.setMoveDirection(
+      limited.dx / maxDistance,
+      limited.dy / maxDistance,
+    );
+  }
+
+  Widget _roomControlOption({
+    required Key key,
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Ink(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF315B43) : const Color(0xFFE7EEE7),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? const Color(0xFF315B43) : const Color(0xFFD4DDD2),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: selected ? Colors.white : const Color(0xFF617D66),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : const Color(0xFF35493D),
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildJoystick() {
+    if (_roomControlMode == _RoomControlMode.sceneDrag) {
+      return Column(
+        children: [
+          const Text(
+            'CLICK & DRAG  ·  360°',
+            style: TextStyle(
+              color: Color(0xFF708075),
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.9,
+            ),
+          ),
+          const SizedBox(height: 9),
+          Container(
+            width: 152,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE7EEE7),
+              borderRadius: BorderRadius.circular(32),
+            ),
+            child: const Text(
+              'กดและลากเมาส์ในฉาก',
+              style: TextStyle(
+                color: Color(0xFF617D66),
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       children: [
         const Text(

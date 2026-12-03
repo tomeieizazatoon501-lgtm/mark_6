@@ -122,6 +122,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('day one joystick moves horizontally toward resources', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+
+    await tester.pumpWidget(const MaterialApp(home: Day1Screen()));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('day1-acknowledge-button')));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final rock = find.byKey(const Key('day1-object-rock-3'));
+    final initialRockCenter = tester.getCenter(rock);
+    final joystick = find.byKey(const Key('day1-virtual-joystick'));
+    final gesture = await tester.startGesture(tester.getCenter(joystick));
+    await gesture.moveBy(const Offset(35, 0));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.getCenter(rock).dx, lessThan(initialRockCenter.dx));
+
+    await gesture.up();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('news anchor is centered and clear of the bottom strip', (
     tester,
   ) async {
