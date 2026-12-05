@@ -182,12 +182,16 @@ class _NewsIntroPageState extends State<NewsIntroPage> {
       children: [
         const Icon(Icons.sensors_rounded, color: Color(0xFFFF5252), size: 19),
         const SizedBox(width: 8),
-        const Text(
-          'ถ่ายทอดสด · ศูนย์ข่าวฉุกเฉิน',
-          style: TextStyle(
-            color: Color(0xFFE1DDE0),
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
+        const Flexible(
+          child: Text(
+            'ถ่ายทอดสด · ศูนย์ข่าวฉุกเฉิน',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Color(0xFFE1DDE0),
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
         const Spacer(),
@@ -301,9 +305,12 @@ class _NewsroomScene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isCompact = MediaQuery.sizeOf(context).width < 520;
+    final anchorSize = isCompact ? 78.0 : 106.0;
+
     return Container(
       key: const Key('newsroom-scene'),
-      height: 250,
+      height: isCompact ? 235 : 250,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
@@ -356,11 +363,11 @@ class _NewsroomScene extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: 22,
-            right: 22,
-            bottom: 18,
+            left: isCompact ? 16 : 22,
+            right: isCompact ? 16 : 22,
+            bottom: isCompact ? 16 : 18,
             child: SizedBox(
-              height: 173,
+              height: isCompact ? 156 : 173,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -370,8 +377,8 @@ class _NewsroomScene extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
-                          width: 106,
-                          height: 106,
+                          width: anchorSize,
+                          height: anchorSize,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: const Color(0xFF271C20),
@@ -385,8 +392,8 @@ class _NewsroomScene extends StatelessWidget {
                               'assets/images/news_anchor.webp',
                               key: const Key('news-anchor-image'),
                               fit: BoxFit.cover,
-                              width: 100,
-                              height: 100,
+                              width: anchorSize - 6,
+                              height: anchorSize - 6,
                             ),
                           ),
                         ),
@@ -407,74 +414,82 @@ class _NewsroomScene extends StatelessWidget {
                     flex: 2,
                     child: Container(
                       key: const Key('news-emergency-card'),
-                      height: 150,
+                      height: isCompact ? 146 : 150,
                       decoration: BoxDecoration(
                         color: const Color(0xFF17171D),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: const Color(0xFF3C343A)),
                       ),
                       clipBehavior: Clip.antiAlias,
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 148,
-                            height: 148,
-                            child: Image.asset(
+                      child: isCompact
+                          ? Image.asset(
                               'assets/images/news_anchor.gif',
                               key: const Key('news-event-image'),
                               fit: BoxFit.cover,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          const Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(right: 12),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.sensors_rounded,
-                                        color: Color(0xFFFF5A55),
-                                        size: 15,
-                                      ),
-                                      SizedBox(width: 6),
-                                      Text(
-                                        'ถ่ายทอดสด',
-                                        style: TextStyle(
-                                          color: Color(0xFFFF7773),
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.6,
+                            )
+                          : Row(
+                              children: [
+                                SizedBox(
+                                  width: 148,
+                                  height: 148,
+                                  child: Image.asset(
+                                    'assets/images/news_anchor.gif',
+                                    key: const Key('news-event-image'),
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                const Expanded(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(right: 12),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              Icons.sensors_rounded,
+                                              color: Color(0xFFFF5A55),
+                                              size: 15,
+                                            ),
+                                            SizedBox(width: 6),
+                                            Text(
+                                              'ถ่ายทอดสด',
+                                              style: TextStyle(
+                                                color: Color(0xFFFF7773),
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: 0.6,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    'ภาพเหตุการณ์',
-                                    style: TextStyle(
-                                      color: Color(0xFFE9E2E5),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
+                                        SizedBox(height: 8),
+                                        Text(
+                                          'ภาพเหตุการณ์',
+                                          style: TextStyle(
+                                            color: Color(0xFFE9E2E5),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        SizedBox(height: 4),
+                                        Text(
+                                          'รายงานสถานการณ์จากพื้นที่ประสบภัย',
+                                          style: TextStyle(
+                                            color: Color(0xFFB9B2B7),
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  SizedBox(height: 4),
-                                  Text(
-                                    'รายงานสถานการณ์จากพื้นที่ประสบภัย',
-                                    style: TextStyle(
-                                      color: Color(0xFFB9B2B7),
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
                 ],

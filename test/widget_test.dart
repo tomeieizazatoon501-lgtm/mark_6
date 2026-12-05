@@ -183,6 +183,40 @@ void main() {
     );
   });
 
+  testWidgets('newsroom scene fits a phone and keeps only the event image', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+
+    await tester.pumpWidget(const MaterialApp(home: NewsIntroPage()));
+    await tester.pump();
+
+    final scene = find.byKey(const Key('newsroom-scene'));
+    final eventCard = find.byKey(const Key('news-emergency-card'));
+    final eventImage = find.byKey(const Key('news-event-image'));
+    final sceneRect = tester.getRect(scene);
+    final cardRect = tester.getRect(eventCard);
+    final imageRect = tester.getRect(eventImage);
+
+    expect(sceneRect.left, greaterThanOrEqualTo(0));
+    expect(sceneRect.right, lessThanOrEqualTo(390));
+    expect(imageRect.left, closeTo(cardRect.left, 1));
+    expect(imageRect.right, closeTo(cardRect.right, 1));
+    expect(
+      find.descendant(of: eventCard, matching: find.text('ถ่ายทอดสด')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: eventCard, matching: find.text('ภาพเหตุการณ์')),
+      findsNothing,
+    );
+    final layoutError = tester.takeException();
+    expect(layoutError, isNull);
+  });
+
   testWidgets(
     'legacy menu presents the minigame and puzzle in separate channels',
     (tester) async {
